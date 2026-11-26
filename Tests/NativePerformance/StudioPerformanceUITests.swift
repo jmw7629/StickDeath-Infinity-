@@ -49,8 +49,12 @@ final class StudioPerformanceUITests: XCTestCase {
         }
     }
 
-    /// Wall clock and memory from tapping Export until the preview decoded from
-    /// the actual PNG file appears. The export panel is closed between iterations.
+    /// Wall clock and memory for the current real command path: hold Back,
+    /// choose Export, decode the actual PNG preview, then use Export's close
+    /// button. This includes command-menu entry and actual panel cleanup, and therefore
+    /// requires a fresh physical-device baseline instead of comparison with the
+    /// former always-visible Export button. All three iterations and functional
+    /// 5/30-second waits are retained.
     @MainActor
     func testPNGExportToPreview() throws {
         let app = try launchGuestStudioWithNewProject()
@@ -59,11 +63,10 @@ final class StudioPerformanceUITests: XCTestCase {
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.4))
             .press(forDuration: 0.05, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)))
         XCTAssertTrue(waitUntil(timeout: 5) { app.buttons["studio.undo"].isEnabled })
-        let toggle = app.buttons["studio.export.open"]
         let options = XCTMeasureOptions()
         options.iterationCount = 3
         measure(metrics: [XCTClockMetric(), XCTMemoryMetric(application: app)], options: options) {
-            toggle.tap()
+            openStudioExportCommand(app)
             let png = app.descendants(matching: .any)["studio.export.format.png"].firstMatch
             XCTAssertTrue(png.waitForExistence(timeout: 5)); png.tap()
             let start = app.descendants(matching: .any)["studio.export.start"].firstMatch
@@ -71,9 +74,31 @@ final class StudioPerformanceUITests: XCTestCase {
             let preview = app.descendants(matching: .any)["studio.export.preview"].firstMatch
             XCTAssertTrue(preview.waitForExistence(timeout: 30), "No PNG preview appeared")
             XCTAssertTrue(app.staticTexts["studio.export.status"].label.contains("Export ready"))
-            toggle.tap()
+            let close = app.buttons["studio.panel.close.Export"]
+            XCTAssertTrue(close.waitForExistence(timeout: 5)); XCTAssertTrue(close.isHittable); close.tap()
             XCTAssertTrue(waitUntil(timeout: 5) { !start.exists })
         }
+    }
+
+    /// Traverse the same Back primary-action menu as a user. Never use a normal
+    /// Back tap to find Export because it saves and leaves the editor.
+    @MainActor private func openStudioExportCommand(_ app: XCUIApplication) {
+        let command = app.buttons["studio.export.open"]
+        if !(command.exists && command.isHittable) {
+            let deadline = ProcessInfo.processInfo.systemUptime + 5
+            let back = app.buttons["studio.back"]
+            XCTAssertTrue(waitUntil(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)) {
+                back.exists && back.isHittable
+            }, "Back is not reachable for the export command")
+            guard back.exists && back.isHittable else { return }
+            back.press(forDuration: 0.6)
+            XCTAssertTrue(waitUntil(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)) {
+                command.exists && command.isHittable
+            }, "Export did not appear in Back's hold menu")
+        }
+        XCTAssertTrue(command.exists && command.isHittable)
+        guard command.exists && command.isHittable else { return }
+        command.tap()
     }
 
     // MARK: - Minimal launch path (mirrors the smoke suite's guest route; no fixtures)

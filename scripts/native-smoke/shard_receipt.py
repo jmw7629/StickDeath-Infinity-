@@ -165,6 +165,13 @@ def main():
                            {k: v["result"] for k, v in results.items()})
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
+    # Keep actual XCTest identifiers/results in the workflow log as well as the
+    # short-retention artifact. No assertion text, screenshots or user data.
+    if args.mode == "collect":
+        cases = result.get("actualTests", [])
+        print(json.dumps(dict(binding, event="sdi-native-shard-result",
+                              shardIndex=args.index, passed=result["passed"],
+                              actualTests=cases, actualTestCount=len(cases))), flush=True)
     return 0 if result["passed"] else 1
 
 

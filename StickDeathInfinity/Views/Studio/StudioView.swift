@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════
 // StudioView — Native Studio shell and offline project editor
-// Header → Tool Strip → Canvas → Frame Timeline → Bottom Toolbar
+// Compact Back → Tool Strip + Canvas → Frame Timeline → Studio actions
 // Advanced tools, media and connected services remain under implementation.
 // ═══════════════════════════════════════════════════════════════════
 
@@ -210,9 +210,9 @@ struct StudioEditorWorkspace: View {
                 ? AnyLayout(HStackLayout(spacing: 0))
                 : AnyLayout(VStackLayout(spacing: 0))
             VStack(spacing: 0) {
-                if vm.showToolbar {
-                    StudioHeaderBar(vm: vm, onDismiss: onDismiss)
-                }
+                // Back remains reachable even with the tools hidden. Its hold
+                // menu keeps project commands off the canvas's navigation chrome.
+                StudioHeaderBar(vm: vm, onDismiss: onDismiss)
                 canvasStage(compactHeight: compact)
                 if vm.showToolbar {
                     footerLayout {
@@ -227,7 +227,7 @@ struct StudioEditorWorkspace: View {
                 if let message = vm.message {
                     Text(message).font(.specialElite(12, relativeTo: .caption)).foregroundColor(.white).padding(8)
                         .frame(maxWidth: .infinity).background(Color.red.opacity(0.85))
-                        .padding(.top, vm.showToolbar ? 44 : 0)
+                        .padding(.top, 44)
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("studio.status")
                 }
@@ -254,8 +254,7 @@ struct StudioEditorWorkspace: View {
 
     private func canvasStage(compactHeight: Bool) -> some View {
         GeometryReader { geometry in
-            let top: CGFloat = vm.showToolbar ? 0 : min(44, geometry.size.height)
-            let bounds = CGRect(x: 0, y: top, width: geometry.size.width, height: max(0, geometry.size.height - top))
+            let bounds = CGRect(origin: .zero, size: geometry.size)
             let placement = toolbar.placement(in: bounds, compactHeight: compactHeight)
             let canvasFrame = vm.showToolbar ? StudioToolbarLayout.canvasFrame(in: bounds, toolbar: placement) : bounds
             ZStack(alignment: .topLeading) {

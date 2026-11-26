@@ -20,7 +20,7 @@ from test_budget import build_test_budget, build_shard_budget
 
 # Whole-file pin covers test bodies AND shared helpers. Unreviewed source changes
 # retain both mandatory fixtures rather than silently omitting a new dependency.
-FIXTURE_SOURCE_SHA256 = "49f83990a82221b88bfe647ed7acc74d213dc1bd9e48522d344c7d4a9b9c052b"
+FIXTURE_SOURCE_SHA256 = "9655f89b36e16e4c48baf281f737c0e468ae4f0152db8b49e540d56203cb2e15"
 PHOTO_FIXTURE_CASE = "testPhotoImportUndoPersistenceAndRealPNGExport"
 VIDEO_FIXTURE_CASE = "testRotoscopePhotosActualPlayheadUndoAndColdReopen"
 FILES_FIXTURE_CASE = "testMP4FilesSaveSurvivesReexportAndColdSourceDisposal"

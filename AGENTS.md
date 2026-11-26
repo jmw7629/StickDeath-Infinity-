@@ -2,6 +2,12 @@
 
 Joseph Willis transferred primary implementation ownership of this native iOS project to Codex on 2026-09-08. Treat this file as project policy, subject to the owner's current instructions. The transition is recorded in issue #110.
 
+## Studio canvas navigation update (2026-11-26)
+
+- The latest owner direction removes desktop top navigation, subject title/footer and the app bottom dock while editing a Studio document. Keep a compact Back control to maximize canvas space; preserve the single snapping tool rail, tool-specific options, frame timeline and Studio action row.
+- Back must use the real save-preserving return to Projects. Its touch-and-hold menu retains Save, Export, tool visibility and Studio commands. Returning to Projects restores the existing desktop window placement.
+- The app bottom dock remains off by default and can be enabled in Profile Settings; preserve the saved device preference. Desktop/library navigation remains available outside the active editor.
+
 ## Owner execution update (2026-11-05)
 
 - Prioritize the real owner command center and secure owner login so the owner can audit progress. Preserve MFA, verified identity, server permissions and current-session checks. A retained test identity is not the owner; label account or provider setup still requiring genuine owner interaction accurately.

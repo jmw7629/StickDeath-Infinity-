@@ -183,7 +183,7 @@ final class StudioSmokeUITests: XCTestCase {
         try settlePickerCanvasAfterSave(app,canvas:canvas)
         let original = try pixels(canvas.screenshot().image)
         XCTAssertGreaterThan(try changedPixelCount(blank,original),20,"Layer command source drawing is missing")
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let open = app.buttons["studio.spatter.open"]
         XCTAssertTrue(open.waitForExistence(timeout:8)); open.tap()
         let local = app.buttons["spatter.studio.local-motion"]
@@ -287,7 +287,7 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["studio.selection.count"].label,
                        "1 artwork items selected · 1 drawings, 0 image")
         app.buttons["studio.tool-settings.close"].tap()
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let open = app.buttons["studio.spatter.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 8)); open.tap()
         let local = app.buttons["spatter.studio.local-motion"]
@@ -661,7 +661,7 @@ final class StudioSmokeUITests: XCTestCase {
         let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         try waitForStableCanvas(canvas)
         let frame = canvas.frame, before = try pixels(canvas.screenshot().image)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let openSpatter = app.buttons["studio.spatter.open"]
         XCTAssertTrue(openSpatter.waitForExistence(timeout: 8)); XCTAssertTrue(openSpatter.isHittable); openSpatter.tap()
         let motion = app.buttons["spatter.studio.local-motion"]
@@ -736,7 +736,7 @@ final class StudioSmokeUITests: XCTestCase {
         try waitForStableCanvas(canvas)
         let frame = canvas.frame, before = try pixels(canvas.screenshot().image)
         func openLibrary() throws {
-            app.buttons["studio.menu.open"].tap()
+            try studioCommand("studio.menu.open", in: app).tap()
             let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Background Library")).firstMatch
             for _ in 0..<5 {
                 if button.exists && button.isHittable { break }
@@ -1236,8 +1236,10 @@ final class StudioSmokeUITests: XCTestCase {
         try reveal(create, in: library, application: app); create.tap()
         let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         try waitForStableCanvas(canvas)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "24 FPS")).firstMatch.exists)
-        app.buttons["studio.menu.open"].tap()
+        _ = try studioCommand("studio.menu.open", in: app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "24 FPS")).firstMatch.exists)
+        try dismissStudioCommandMenu(in: app)
+        try studioCommand("studio.menu.open", in: app).tap()
         let settings = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Project Settings")).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 5)); settings.tap()
         let settingsName = app.textFields["studio.settings.name"]
@@ -1251,7 +1253,7 @@ final class StudioSmokeUITests: XCTestCase {
         discard.buttons["Discard Changes"].tap()
         XCTAssertTrue(expectation(for: NSPredicate { _, _ in !settingsScroll.exists }, evaluatedWith: nil)
             .waitUntilFulfilled(timeout: 5), "Confirmed discard did not close Project Settings")
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         XCTAssertTrue(settings.waitForExistence(timeout: 5)); settings.tap()
         XCTAssertTrue(settingsName.waitForExistence(timeout: 8))
         XCTAssertEqual(settingsName.value as? String, originalName, "Discarded name became a project edit")
@@ -1281,9 +1283,13 @@ final class StudioSmokeUITests: XCTestCase {
         let apply = app.buttons["studio.settings.rename"]
         try reveal(apply, in: settingsScroll, application: app); apply.tap()
         try reveal(close, in: settingsScroll, application: app, upward: false); close.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "30 FPS")).firstMatch.exists)
+        _ = try studioCommand("studio.menu.open", in: app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "30 FPS")).firstMatch.exists)
+        try dismissStudioCommandMenu(in: app)
         try waitForButton("UNDO", in: app).tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "24 FPS")).firstMatch.exists)
+        _ = try studioCommand("studio.menu.open", in: app)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "24 FPS")).firstMatch.exists)
+        try dismissStudioCommandMenu(in: app)
         try waitForButton("REDO", in: app).tap()
         app.buttons["studio.back"].tap()
         let project = app.buttons.matching(NSPredicate(format: "label == %@", finalName)).firstMatch
@@ -1297,7 +1303,7 @@ final class StudioSmokeUITests: XCTestCase {
         let saved = cold.buttons.matching(NSPredicate(format: "label == %@", finalName)).firstMatch
         try reveal(saved, in: coldLibrary, application: cold); saved.tap()
         XCTAssertTrue(cold.descendants(matching: .any)["studio.canvas"].firstMatch.waitForExistence(timeout: 8))
-        cold.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: cold).tap()
         let coldSettings = cold.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Project Settings")).firstMatch
         XCTAssertTrue(coldSettings.waitForExistence(timeout: 5)); coldSettings.tap()
         XCTAssertEqual(cold.textFields["studio.settings.name"].value as? String, finalName)
@@ -1447,7 +1453,7 @@ final class StudioSmokeUITests: XCTestCase {
         for _ in 0..<6 { addFrame.tap() }
         try settlePickerCanvasAfterSave(app, canvas: canvas)
         let before = try pixels(canvas.screenshot().image), canvasFrame = canvas.frame
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         try waitForButton("Rotoscope / Video", in: app).tap()
         app.buttons["studio.image.photos"].tap()
         XCTAssertTrue(app.navigationBars.buttons["Cancel"].firstMatch.waitForExistence(timeout: 10))
@@ -1499,8 +1505,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["studio.redo"].isEnabled); app.buttons["studio.redo"].tap()
         try settlePickerCanvasAfterSave(app, canvas: canvas)
         XCTAssertLessThanOrEqual(try changedPixelCount(edited, pixels(canvas.screenshot().image)), 4)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         capture(app, name: "rotoscope-video-reference-saved-after-redo")
         app.buttons["studio.back"].tap(); app.terminate()
         let reopened = try launchGuestStudio(); defer { reopened.terminate() }
@@ -1538,7 +1544,7 @@ final class StudioSmokeUITests: XCTestCase {
         let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         try waitForStableCanvas(canvas)
         let before = try pixels(canvas.screenshot().image)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         try waitForButton("Rotoscope / Video", in: app).tap()
         let files = app.buttons["studio.image.files"]
         XCTAssertTrue(files.waitForExistence(timeout: 8))
@@ -1766,7 +1772,7 @@ final class StudioSmokeUITests: XCTestCase {
         copy.tap()
         XCTAssertEqual(app.buttons[blankID].value as? String, "Selected", "Copy must leave the current frame selected")
         XCTAssertEqual(frames(app).count, 2)
-        XCTAssertEqual(app.buttons["studio.save"].label, "Saved", "Copy must not dirty the project")
+        XCTAssertEqual(app.buttons["studio.back"].value as? String, "Saved", "Copy must not dirty the project")
         XCTAssertLessThanOrEqual(try changedPixelCount(blank, pixels(canvas.screenshot().image)), 4)
         let paste = app.buttons["studio.paste"]
         XCTAssertTrue(paste.isEnabled && paste.isHittable)
@@ -1823,7 +1829,7 @@ final class StudioSmokeUITests: XCTestCase {
         let blank = try pixels(canvas.screenshot().image)
         XCTAssertGreaterThan(try changedPixelCount(drawn, blank), 50)
         @MainActor func selectInViewer(_ identifier: String, ordinal: Int, expected: Raster) throws {
-            app.buttons["studio.menu.open"].tap()
+            try studioCommand("studio.menu.open", in: app).tap()
             try waitForButton("Frames Viewer", in: app).tap()
             let stableID = String(identifier.dropFirst("studio.frame.".count))
             let row = app.buttons["studio.frames-viewer.frame." + stableID]
@@ -2206,7 +2212,7 @@ final class StudioSmokeUITests: XCTestCase {
             try settlePickerCanvasAfterSave(app, canvas: canvas)
         }
         @MainActor func openShelf() throws {
-            app.buttons["studio.menu.open"].tap()
+            try studioCommand("studio.menu.open", in: app).tap()
             let settings = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Project Settings")).firstMatch
             XCTAssertTrue(settings.waitForExistence(timeout: 5) && settings.isHittable); settings.tap()
             let field = app.textFields["studio.settings.name"]
@@ -2675,7 +2681,7 @@ final class StudioSmokeUITests: XCTestCase {
 
         let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         let dockedCanvas = canvas.frame
-        let hideTools = app.buttons["studio.toolbar.toggle"]
+        let hideTools = try studioCommand("studio.toolbar.toggle", in: app)
         let showTools = app.buttons["studio.show-tools"]
         XCTAssertTrue(hideTools.isHittable)
         hideTools.tap()
@@ -2842,7 +2848,7 @@ final class StudioSmokeUITests: XCTestCase {
             for _ in 0..<5 { if close.isHittable { break }; target.scrollViews["studio.menu.scroll"].swipeDown(velocity: .slow) }
             XCTAssertTrue(close.isHittable); close.tap()
         }
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         try menuControl("studio.menu.edit.onion", in: app).tap()
         let previous = app.steppers["studio.onion.previous"]
         XCTAssertTrue(previous.waitForExistence(timeout: 5))
@@ -2864,14 +2870,14 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertNotNil(savedSpacing); XCTAssertNotNil(savedOpacity)
         capture(app, name: "grid-spacing-opacity-tint-controls")
         try closeMenu(app)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.buttons["studio.back"].tap(); app.terminate()
         let reopened = try launchGuestStudio(); defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
         XCTAssertTrue(project.waitForExistence(timeout: 8)); project.tap()
         try waitForStableCanvas(reopened.descendants(matching: .any)["studio.canvas"].firstMatch)
-        reopened.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: reopened).tap()
         try menuControl("studio.menu.edit.onion", in: reopened).tap()
         XCTAssertEqual(reopened.switches["studio.onion.tint"].value as? String, "1")
         XCTAssertTrue(reopened.steppers["studio.onion.previous"].label.contains("2") || reopened.staticTexts["Previous: 2"].exists)
@@ -2918,8 +2924,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertLessThanOrEqual(try changedPixelCount(original,pixels(canvas.screenshot().image)),4,"Move Undo did not restore original artwork")
         redo.tap()
         XCTAssertLessThanOrEqual(try changedPixelCount(moved,pixels(canvas.screenshot().image)),4,"Move Redo changed artwork")
-        let save=app.buttons["studio.save"];save.tap()
-        XCTAssertTrue(expectation(for:NSPredicate(format:"label == %@","Saved"),evaluatedWith:save).waitUntilFulfilled(timeout:8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8);save.tap()
+        XCTAssertTrue(expectation(for:NSPredicate(format:"value == %@","Saved"),evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout:8))
         app.buttons["studio.back"].tap();app.terminate()
         let reopened=try launchGuestStudio();defer { reopened.terminate() }
         let project=reopened.buttons.matching(NSPredicate(format:"label == %@",name)).firstMatch
@@ -2959,7 +2965,7 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["studio.selection.lock-scope"].exists, "Whole-layer scope must be disclosed")
         XCTAssertTrue(copy.isHittable && copy.isEnabled); copy.tap()
         app.buttons["studio.tool-settings.close"].tap()
-        XCTAssertEqual(app.buttons["studio.save"].label,"Saved","Copy must not dirty the saved document")
+        XCTAssertEqual(app.buttons["studio.back"].value as? String,"Saved","Copy must not dirty the saved document")
         let paste = app.buttons["studio.paste"]
         XCTAssertTrue(paste.isEnabled && paste.isHittable)
         XCTAssertEqual(paste.label,"Paste drawing")
@@ -4042,7 +4048,7 @@ final class StudioSmokeUITests: XCTestCase {
             thenDragTo:canvas.coordinate(withNormalizedOffset:CGVector(dx:0.51,dy:0.50)))
         try selectToolbarTool("lasso",app:app)
         XCTAssertEqual(app.staticTexts["studio.selection.count"].label,"1 drawings selected","Rectangle must select only the enclosed drawing")
-        XCTAssertEqual(app.buttons["studio.save"].label,"Saved","Selection must not edit the document")
+        XCTAssertEqual(app.buttons["studio.back"].value as? String,"Saved","Selection must not edit the document")
         try fillPreferenceControl("studio.lasso.deselect", app: app).tap()
         let polygon = app.buttons["studio.selection.kind.polygon"]
         XCTAssertTrue(polygon.isHittable); polygon.tap()
@@ -4073,7 +4079,7 @@ final class StudioSmokeUITests: XCTestCase {
         // action; reopening is no longer an implicit post-selection state.
         try selectToolbarTool("lasso",app:app)
         XCTAssertEqual(app.staticTexts["studio.selection.count"].label,"1 drawings selected","Polygon must enclose the same single drawing")
-        XCTAssertEqual(app.buttons["studio.save"].label,"Saved","Polygon selection must remain transient")
+        XCTAssertEqual(app.buttons["studio.back"].value as? String,"Saved","Polygon selection must remain transient")
         capture(app,name:"polygon-selection-finished-with-canonical-drawing")
         let delete = try fillPreferenceControl("studio.lasso.delete", app: app)
         XCTAssertTrue(delete.isEnabled && delete.isHittable); delete.tap()
@@ -4411,8 +4417,8 @@ final class StudioSmokeUITests: XCTestCase {
     }
 
     /// The canvas keeps a usable size and the Studio chrome stays reachable.
-    /// Controls that declare 44 pt minimums in source (StudioHeaderBar) are
-    /// asserted; every other measured frame is attached so a smaller target
+    /// Back and the real Hide/Export menu rows retain the 44 pt target checks;
+    /// every other measured frame is attached so a smaller target
     /// is visible evidence, not a hidden pass.
     @MainActor
     private func assertStudioChromeReachable(_ app: XCUIApplication, canvas: XCUIElement, orientation: String) throws {
@@ -4421,9 +4427,7 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertGreaterThan(canvasFrame.height, 80, "Canvas collapsed vertically in \(orientation) at accessibility text size")
         XCTAssertTrue(app.frame.contains(canvasFrame), "Canvas left the app bounds in \(orientation)")
         var measured = ["canvas \(canvasFrame)"]
-        for identifier in ["studio.back", "studio.toolbar.toggle", "studio.export.open", "studio.save",
-                           "studio.undo", "studio.redo", "studio.layers.open", "studio.audio.open"] {
-            let control = app.buttons[identifier]
+        func recordControl(_ identifier: String, control: XCUIElement) {
             XCTAssertTrue(control.waitUntilPresent(timeout: 5), "Missing \(identifier) in \(orientation)")
             XCTAssertTrue(control.isHittable, "\(identifier) is not reachable in \(orientation) at accessibility text size")
             let frame = control.frame
@@ -4433,6 +4437,15 @@ final class StudioSmokeUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(frame.height.rounded(), 44, "\(identifier) below the 44 pt target in \(orientation)")
             }
         }
+        for identifier in ["studio.back", "studio.undo", "studio.redo", "studio.layers.open", "studio.audio.open"] {
+            recordControl(identifier, control: app.buttons[identifier])
+        }
+        for identifier in ["studio.toolbar.toggle", "studio.export.open", "studio.save"] {
+            let command = try studioCommand(identifier, in: app)
+            recordControl(identifier, control: command)
+        }
+        capture(app, name: "studio-command-menu-accessibility-xl-\(orientation)")
+        try dismissStudioCommandMenu(in: app)
         let toolbar = app.descendants(matching: .any)["studio.toolbar"].firstMatch
         XCTAssertTrue(toolbar.exists, "The single floating toolbar disappeared in \(orientation)")
         measured.append("studio.toolbar \(toolbar.frame)")
@@ -4524,9 +4537,9 @@ final class StudioSmokeUITests: XCTestCase {
         try closeExportPanel(app)
 
         // Save, Back to the library, cold reopen from persisted bytes.
-        let save = app.buttons["studio.save"]
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
         XCTAssertTrue(save.waitForExistence(timeout: 5)); XCTAssertTrue(save.isHittable); save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         let canvasFrame = canvas.frame
         app.buttons["studio.back"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["studio.library"].firstMatch.waitForExistence(timeout: 8), "Back did not return to the project library")
@@ -4589,9 +4602,9 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertLessThanOrEqual(try changedPixelCount(drawn, redone), 4, "Redo did not restore the drawn raster")
         capture(app, name: "stroke-redone")
 
-        let save = app.buttons["studio.save"]
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
         XCTAssertTrue(save.waitForExistence(timeout: 5)); save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         let back = app.buttons["studio.back"]
         XCTAssertTrue(back.isHittable); back.tap()
         let library = app.descendants(matching: .any)["studio.library"].firstMatch
@@ -4816,9 +4829,9 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertFalse(search.exists)
         XCTAssertTrue(app.buttons["studio.audio.timelinePlay"].isHittable)
         app.buttons["studio.audio.close"].tap()
-        let save = app.buttons["studio.save"]
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
         XCTAssertTrue(save.isHittable); save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio()
         defer { reopened.terminate() }
@@ -4885,9 +4898,9 @@ final class StudioSmokeUITests: XCTestCase {
         // The measured AAC lasts 0.720816 seconds; wait for actual player completion.
         XCTAssertTrue(app.staticTexts["00:00.72"].waitForExistence(timeout: 8), "New AAC sound never reached its real playback end")
         app.buttons["studio.audio.close"].tap()
-        let save = app.buttons["studio.save"]
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
         XCTAssertTrue(save.isHittable); save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio()
         defer { reopened.terminate() }
@@ -4976,8 +4989,8 @@ final class StudioSmokeUITests: XCTestCase {
         // actual mixed AVAudioPlayer clock, rather than a fabricated status.
         XCTAssertTrue(app.staticTexts["00:00.50"].waitForExistence(timeout: 12))
         app.buttons["studio.audio.close"].tap()
-        let save = app.buttons["studio.save"];XCTAssertTrue(save.isHittable);save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8);XCTAssertTrue(save.isHittable);save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio();defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5120,8 +5133,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertEqual(app.sliders["studio.audio.volume"].value as? String, clipVolume)
         XCTAssertEqual(app.buttons["studio.audio.clip-mute"].label, "Unmute selected clip")
         try closeAudio(app)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio(); defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5180,8 +5193,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["studio.audio.selected-track-muted"].label, "Track 1 is muted")
         capture(app, name: "audio-track-and-clip-muted-independently")
         try reveal("studio.audio.close", in: app, towardBottom: false).tap()
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio(); defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5252,8 +5265,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertEqual(status.label, "No fades", "One Undo did not restore both fades")
         closeAudio();app.buttons["studio.redo"].tap();openAudio()
         XCTAssertEqual(status.label, "Source fades on")
-        closeAudio();let save = app.buttons["studio.save"];save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        closeAudio();let save = try studioCommand("studio.save", in: app, timeout: 8);save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio();defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5323,8 +5336,8 @@ final class StudioSmokeUITests: XCTestCase {
         closeAudio();app.buttons["studio.redo"].tap();openAudio()
         XCTAssertTrue(timing.label.contains("Source 0.05s · 0.10s"))
         closeAudio()
-        let save = app.buttons["studio.save"];save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8);save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio();defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5405,8 +5418,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertTrue(play.isHittable && play.isEnabled); try disableDefaultAudioLoop(app); play.tap()
         XCTAssertTrue(app.staticTexts["00:00.25"].waitForExistence(timeout: 12), "Actual mixed player did not reach the unchanged clip end")
         app.buttons["studio.audio.close"].tap()
-        let save = app.buttons["studio.save"];XCTAssertTrue(save.isHittable);save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8);XCTAssertTrue(save.isHittable);save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio();defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5451,9 +5464,9 @@ final class StudioSmokeUITests: XCTestCase {
         app.buttons["Unmute selected clip"].tap()
         capture(app, name: "audio-real-mix-selected-clip")
         app.buttons["studio.audio.close"].tap()
-        let save = app.buttons["studio.save"]
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
         XCTAssertTrue(save.isHittable); save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio()
         defer { reopened.terminate() }
@@ -5605,7 +5618,7 @@ final class StudioSmokeUITests: XCTestCase {
         let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 8))
         let before = try pixels(canvas.screenshot().image)
-        let menu = app.buttons["studio.menu.open"]
+        let menu = try studioCommand("studio.menu.open", in: app)
         XCTAssertTrue(menu.isHittable); menu.tap()
         let open = app.buttons["studio.spatter.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 8)); XCTAssertTrue(open.isHittable); open.tap()
@@ -5757,9 +5770,9 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertLessThanOrEqual(try changedPixelCount(stippleRaster, pixels(canvas.screenshot().image)), 4,
                                  "Redo changed the deterministic Stipple pattern")
 
-        let save = app.buttons["studio.save"]
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
         XCTAssertTrue(save.isHittable); save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.buttons["studio.back"].tap()
         let savedProject = app.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
         XCTAssertTrue(savedProject.waitForExistence(timeout: 8))
@@ -5819,7 +5832,7 @@ final class StudioSmokeUITests: XCTestCase {
         try audioLibraryButton("studio.audio.catalogue.add.3b7a688684cf8d75a180aa50edd9f51e159635cb25432e82d3f32d9d173299e1", app: app).tap()
         app.buttons["studio.audio.library.close"].tap()
         try assertVolume("80 percent", in: app); try closeAudio(app)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let spatter = app.buttons["studio.spatter.open"]
         XCTAssertTrue(spatter.waitForExistence(timeout: 8)); spatter.tap()
         let local = app.buttons["spatter.studio.local-motion"]
@@ -5849,8 +5862,8 @@ final class StudioSmokeUITests: XCTestCase {
         openAudio(app); try assertVolume("80 percent", in: app); try closeAudio(app)
         app.buttons["studio.redo"].tap()
         openAudio(app); try assertVolume("40 percent", in: app); try closeAudio(app)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio(); defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5905,7 +5918,7 @@ final class StudioSmokeUITests: XCTestCase {
         try audioLibraryButton("studio.audio.catalogue.add.3b7a688684cf8d75a180aa50edd9f51e159635cb25432e82d3f32d9d173299e1", app: app).tap()
         app.buttons["studio.audio.library.close"].tap()
         try assertVolume("80 percent", in: app); try closeAudio(app)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let spatter = app.buttons["studio.spatter.open"]
         XCTAssertTrue(spatter.waitForExistence(timeout: 8)); spatter.tap()
         let local = app.buttons["spatter.studio.local-motion"]
@@ -5944,8 +5957,8 @@ final class StudioSmokeUITests: XCTestCase {
         openAudio(app); try assertPlacement("0.00", track: 1, in: app); try closeAudio(app)
         app.buttons["studio.redo"].tap()
         openAudio(app); try assertPlacement("1.25", track: 2, in: app); try closeAudio(app)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.terminate()
         let reopened = try launchGuestStudio(); defer { reopened.terminate() }
         let project = reopened.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
@@ -5963,7 +5976,7 @@ final class StudioSmokeUITests: XCTestCase {
         let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 8))
         let before = try pixels(canvas.screenshot().image)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let open = app.buttons["studio.spatter.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 8)); open.tap()
         let motion = app.buttons["spatter.studio.local-motion"]
@@ -6013,9 +6026,9 @@ final class StudioSmokeUITests: XCTestCase {
         redo.tap()
         XCTAssertTrue(expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: undo).waitUntilFulfilled(timeout: 5))
         XCTAssertLessThanOrEqual(try changedPixelCount(edited, pixels(canvas.screenshot().image)), 4)
-        let save = app.buttons["studio.save"]
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
         save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.buttons["studio.back"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch.waitForExistence(timeout: 8))
         app.terminate()
@@ -7536,7 +7549,7 @@ final class StudioSmokeUITests: XCTestCase {
         let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         try waitForStableCanvas(canvas)
         let frame = canvas.frame, before = try pixels(canvas.screenshot().image)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let spatter = app.buttons["studio.spatter.open"]
         XCTAssertTrue(spatter.waitForExistence(timeout: 8)); spatter.tap()
         let localEdits = app.buttons["spatter.studio.local-motion"]
@@ -7729,8 +7742,8 @@ final class StudioSmokeUITests: XCTestCase {
         redo.tap()
         XCTAssertTrue(expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: undo).waitUntilFulfilled(timeout: 5))
         XCTAssertLessThanOrEqual(try changedPixelCount(edited, pixels(canvas.screenshot().image)), 4)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         try openExportPanel(app)
         try exportControl("studio.export.format.png", app: app, scrollUp: false).tap()
         try exportControl("studio.export.start", app: app).tap()
@@ -7991,7 +8004,7 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertTrue(project.waitForExistence(timeout: 8)); project.tap()
         canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
         try waitForStableCanvas(canvas)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         try waitForButton("Rotoscope / Video", in: app).tap()
         let importFiles = app.buttons["studio.image.files"]
         XCTAssertTrue(importFiles.waitForExistence(timeout: 8)); importFiles.tap()
@@ -8118,8 +8131,8 @@ final class StudioSmokeUITests: XCTestCase {
         let addFrame = app.buttons["studio.add-frame"]
         XCTAssertTrue(addFrame.isHittable)
         for _ in 0..<3 { addFrame.tap() }
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         try openExportPanel(app)
         try exportControl("studio.export.format.mp4", app: app, scrollUp: false).tap()
         try exportControl("studio.export.start", app: app).tap()
@@ -8273,8 +8286,8 @@ final class StudioSmokeUITests: XCTestCase {
         redo.tap()
         XCTAssertLessThanOrEqual(try changedPixelCount(twoStrokes,pixels(canvas.screenshot().image)),4)
         capture(app,name:"picker-blue-strokes-undo-redo")
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for:NSPredicate(format:"label == %@","Saved"), evaluatedWith:save).waitUntilFulfilled(timeout:20))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for:NSPredicate(format:"value == %@","Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout:20))
         app.buttons["studio.back"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format:"label == %@",projectName)).firstMatch.waitForExistence(timeout:8))
         app.terminate()
@@ -8361,8 +8374,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertLessThanOrEqual(try changedPixelCount(blank, pixels(canvas.screenshot().image)), 4)
         redo.tap()
         XCTAssertLessThanOrEqual(try changedPixelCount(drawn, pixels(canvas.screenshot().image)), 4)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.buttons["studio.back"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch.waitForExistence(timeout: 8))
         app.terminate()
@@ -8498,8 +8511,8 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertLessThanOrEqual(try changedPixelCount(outlined, pixels(canvas.screenshot().image)), 4)
         redo.tap()
         XCTAssertLessThanOrEqual(try changedPixelCount(colored, pixels(canvas.screenshot().image)), 4)
-        let save = app.buttons["studio.save"]; save.tap()
-        XCTAssertTrue(expectation(for: NSPredicate(format: "label == %@", "Saved"), evaluatedWith: save).waitUntilFulfilled(timeout: 8))
+        let save = try studioCommand("studio.save", in: app, timeout: 8); save.tap()
+        XCTAssertTrue(expectation(for: NSPredicate(format: "value == %@", "Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout: 8))
         app.buttons["studio.back"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch.waitUntilPresent(timeout: 8))
         app.terminate()
@@ -8569,9 +8582,9 @@ final class StudioSmokeUITests: XCTestCase {
     }
 
     @MainActor private func settlePickerCanvasAfterSave(_ app:XCUIApplication, canvas:XCUIElement) throws {
-        let save = app.buttons["studio.save"]
-        // Context-menu dismissal can outlive the menu action. Run 35589511247
-        // queried Save immediately and failed before its overlay disappeared.
+        let save = try studioCommand("studio.save", in: app, timeout: 8)
+        // Open the actual Back hold menu and keep the existing Save readiness
+        // and persistence waits. The following pixel checks run after it closes.
         let ready = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: save)
         let saveReady = ready.waitUntilFulfilled(timeout: 8)
         if !saveReady {
@@ -8581,7 +8594,7 @@ final class StudioSmokeUITests: XCTestCase {
         XCTAssertTrue(saveReady, "Save must become reachable after the preceding action")
         guard saveReady else { throw NSError(domain: "NativeSaveReadiness", code: 1) }
         save.tap()
-        XCTAssertTrue(expectation(for:NSPredicate(format:"label == %@","Saved"), evaluatedWith:save).waitUntilFulfilled(timeout:20))
+        XCTAssertTrue(expectation(for:NSPredicate(format:"value == %@","Saved"), evaluatedWith: app.buttons["studio.back"]).waitUntilFulfilled(timeout:20))
         // Ask whether the query is empty. Resolving firstMatch's attributes
         // retries a nonexistent element, exhausting the old five-second wait
         // even when the recording visibly contains no sampled-color toast.
@@ -8623,7 +8636,7 @@ final class StudioSmokeUITests: XCTestCase {
     }
 
     @MainActor private func openImagePanel(_ app: XCUIApplication) throws {
-        let menu = app.buttons["studio.menu.open"]
+        let menu = try studioCommand("studio.menu.open", in: app)
         XCTAssertTrue(menu.waitForExistence(timeout: 5)); XCTAssertTrue(menu.isHittable); menu.tap()
         try waitForButton("Add Picture", in: app).tap()
         XCTAssertTrue(app.buttons["studio.image.photos"].waitForExistence(timeout: 8))
@@ -8675,9 +8688,51 @@ final class StudioSmokeUITests: XCTestCase {
         throw NSError(domain: "NativeSpatterMotionSmoke", code: 1)
     }
 
+    /// Resolve a real project command through Back's primary-action Menu. A
+    /// normal Back tap would save and leave Studio, so it is never used here.
+    @MainActor private func studioCommand(_ identifier: String, in app: XCUIApplication,
+                                          timeout: TimeInterval = 5) throws -> XCUIElement {
+        let command = app.buttons[identifier]
+        if command.exists && command.isHittable { return command }
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        let back = app.buttons["studio.back"]
+        let backReady = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: back)
+        XCTAssertTrue(backReady.waitUntilFulfilled(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)),
+                      "Back must be reachable to open Studio commands")
+        guard back.exists && back.isHittable else { throw NSError(domain: "NativeStudioCommand", code: 1) }
+        back.press(forDuration: 0.6)
+        let ready = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: command)
+        XCTAssertTrue(ready.waitUntilFulfilled(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)),
+                      "Back hold menu did not expose " + identifier)
+        guard command.exists && command.isHittable else { throw NSError(domain: "NativeStudioCommand", code: 2) }
+        return command
+    }
+
+    /// A native Menu dismisses on an outside tap. The trailing empty portion of
+    /// the 44 pt Back row is outside both the Back action and drawable canvas.
+    /// Guard that geometry before tapping so this can never draw or leave Studio.
+    @MainActor private func dismissStudioCommandMenu(in app: XCUIApplication) throws {
+        let back = app.buttons["studio.back"], bounds = app.frame
+        let canvas = app.descendants(matching: .any)["studio.canvas"].firstMatch
+        let point = CGPoint(x: bounds.maxX - 12, y: back.frame.midY)
+        let safe = bounds.contains(point) && !back.frame.contains(point) && !canvas.frame.contains(point)
+        XCTAssertTrue(safe, "Native menu dismissal must stay in empty Back-row space")
+        guard safe else { throw NSError(domain: "NativeStudioCommand", code: 3) }
+        app.coordinate(withNormalizedOffset: CGVector(dx: (point.x - bounds.minX) / bounds.width,
+                                                       dy: (point.y - bounds.minY) / bounds.height)).tap()
+        let gone = NSPredicate { _, _ in
+            !app.buttons["studio.save"].exists && !app.buttons["studio.export.open"].exists
+                && !app.buttons["studio.toolbar.toggle"].exists && !app.buttons["studio.menu.open"].exists
+        }
+        XCTAssertTrue(expectation(for: gone, evaluatedWith: nil).waitUntilFulfilled(timeout: 5),
+                      "Native Studio command menu did not dismiss")
+        XCTAssertTrue(back.exists && back.isHittable && canvas.exists,
+                      "Dismissing commands must leave the current editor open")
+    }
+
     @MainActor
     private func openExportPanel(_ app: XCUIApplication) throws {
-        let open = app.buttons["studio.export.open"]
+        let open = try studioCommand("studio.export.open", in: app)
         XCTAssertTrue(open.waitUntilPresent(timeout: 5)); XCTAssertTrue(open.isHittable)
         open.tap()
         XCTAssertTrue(app.buttons["studio.export.format.png"].waitUntilPresent(timeout: 5))
@@ -8685,8 +8740,11 @@ final class StudioSmokeUITests: XCTestCase {
 
     @MainActor
     private func closeExportPanel(_ app: XCUIApplication) throws {
-        let toggle = app.buttons["studio.export.open"]
-        XCTAssertTrue(toggle.isHittable); toggle.tap()
+        // Export can cover Back in compact landscape. Its real close button
+        // also closes all three export sessions and clears partial work.
+        let close = app.buttons["studio.panel.close.Export"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertTrue(close.isHittable); close.tap()
         XCTAssertTrue(expectation(for: NSPredicate(format: "exists == false"),
                                   evaluatedWith: app.buttons["studio.export.start"]).waitUntilFulfilled(timeout: 5))
     }

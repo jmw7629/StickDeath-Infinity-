@@ -34,10 +34,21 @@ final class JourneyUITests: XCTestCase {
     func testAdaptiveStudioCanvasToolbarAndFrameTimelineInBothOrientations() throws {
         executionTimeAllowance = 180
         let app = try launchGuestStudio(); defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
-        try createProject(app)
+        let projectName = try createProject(app)
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             try rotate(app, to: orientation)
             let canvas = try settledCanvas(app)
+            let back = app.buttons["studio.back"]
+            XCTAssertTrue(back.exists && back.isHittable, "Back is the editor's persistent navigation control")
+            XCTAssertGreaterThanOrEqual(back.frame.width + hitTargetRoundingEpsilon, 44)
+            XCTAssertGreaterThanOrEqual(back.frame.height + hitTargetRoundingEpsilon, 44)
+            XCTAssertFalse(app.buttons["desktop.menu.sdi"].exists, "The desktop app menu occupies editor canvas space")
+            XCTAssertFalse(app.descendants(matching: .any)["desktop.window.studio.title"].firstMatch.exists,
+                           "The Projects title bar must be hidden while editing")
+            for subject in ["home", "challenges", "studio", "rooms", "profile"] {
+                XCTAssertFalse(app.buttons["desktop.nav." + subject].exists,
+                               "The optional desktop dock must not cover the editor")
+            }
             let toolbar = app.descendants(matching: .any)["studio.toolbar"].firstMatch
             XCTAssertTrue(toolbar.waitForExistence(timeout: 5), "Primary toolbar missing (\(orientation.rawValue))")
             XCTAssertTrue(app.frame.contains(toolbar.frame.insetBy(dx: 1, dy: 1)) || app.frame.intersects(toolbar.frame),
@@ -50,6 +61,20 @@ final class JourneyUITests: XCTestCase {
                           "Frame timeline covers the canvas")
             capture(app, name: "journey-\(idiom)-studio-\(orientation == .portrait ? "portrait" : "landscape")", entireScreen: orientation.isLandscape)
         }
+        try rotate(app, to: .portrait)
+        app.buttons["studio.back"].tap()
+        let library = app.scrollViews["studio.library.scroll"]
+        XCTAssertTrue(library.waitForExistence(timeout: 8), "Back did not restore the same Projects window")
+        XCTAssertTrue(app.buttons["desktop.menu.sdi"].exists, "Desktop navigation did not return with Projects")
+        let project = app.buttons.matching(NSPredicate(format: "label == %@", projectName)).firstMatch
+        for _ in 0..<8 where !project.isHittable { library.swipeUp() }
+        XCTAssertTrue(project.exists && project.isHittable, "The saved project must be reachable in the restored library")
+        capture(app, name: "journey-\(idiom)-projects-after-back")
+        project.tap()
+        _ = try settledCanvas(app)
+        XCTAssertFalse(app.buttons["desktop.menu.sdi"].exists, "Reopening did not restore the full-canvas editor")
+        XCTAssertTrue(app.buttons["studio.back"].isHittable)
+        capture(app, name: "journey-\(idiom)-studio-reopened-after-back")
     }
 
     @MainActor
@@ -236,7 +261,7 @@ final class JourneyUITests: XCTestCase {
         // On iOS 18.6 the actual production availability branch must stay disabled.
         // This route only checks the truthful fallback and leaves generation uninvoked.
         try rotate(app, to: .portrait)
-        app.buttons["studio.menu.open"].tap()
+        try studioCommand("studio.menu.open", in: app).tap()
         let spatter = app.buttons["studio.spatter.open"]
         for _ in 0..<6 where !spatter.isHittable { app.scrollViews["studio.menu.scroll"].swipeUp(velocity: .slow) }
         XCTAssertTrue(spatter.isHittable); spatter.tap()
@@ -404,20 +429,42 @@ final class JourneyUITests: XCTestCase {
         return element
     }
 
-    @MainActor private func createProject(_ app: XCUIApplication) throws {
+    /// Resolve a real project command through Back's primary-action Menu. A
+    /// normal Back tap would save and leave Studio, so it is never used here.
+    @MainActor private func studioCommand(_ identifier: String, in app: XCUIApplication,
+                                          timeout: TimeInterval = 5) throws -> XCUIElement {
+        let command = app.buttons[identifier]
+        if command.exists && command.isHittable { return command }
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        let back = app.buttons["studio.back"]
+        let backReady = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: back)
+        XCTAssertTrue(backReady.waitUntilFulfilled(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)),
+                      "Back must be reachable to open Studio commands")
+        guard back.exists && back.isHittable else { throw NSError(domain: "NativeStudioCommand", code: 1) }
+        back.press(forDuration: 0.6)
+        let ready = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: command)
+        XCTAssertTrue(ready.waitUntilFulfilled(timeout: max(0, deadline - ProcessInfo.processInfo.systemUptime)),
+                      "Back hold menu did not expose " + identifier)
+        guard command.exists && command.isHittable else { throw NSError(domain: "NativeStudioCommand", code: 2) }
+        return command
+    }
+
+    @MainActor @discardableResult private func createProject(_ app: XCUIApplication) throws -> String {
         let library = app.descendants(matching: .any)["studio.library"].firstMatch
         XCTAssertTrue(library.waitForExistence(timeout: 8), "Studio library missing")
         let create = app.buttons["studio.new-project"]
         XCTAssertTrue(create.waitForExistence(timeout: 5)); create.tap()
         let name = app.textFields["studio.project-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap()
-        name.typeText("Journey \(UUID().uuidString.prefix(8))\n")
+        let projectName = "Journey \(UUID().uuidString.prefix(8))"
+        name.typeText(projectName + "\n")
         let confirm = app.buttons["studio.create-project"]
         let scroll = app.scrollViews["studio.library.scroll"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         for _ in 0..<8 where !(confirm.isHittable && !app.keyboards.firstMatch.exists) { scroll.swipeUp() }
         XCTAssertTrue(confirm.isHittable, "Create must be reachable")
         confirm.tap()
+        return projectName
     }
 
     @MainActor private func rotate(_ app: XCUIApplication, to orientation: UIDeviceOrientation) throws {

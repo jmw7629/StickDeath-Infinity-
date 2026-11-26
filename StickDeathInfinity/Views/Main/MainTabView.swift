@@ -43,16 +43,22 @@ struct MainTabView: View {
         stacking.last { opened.contains($0) && !minimized.contains($0) }
     }
 
+    /// Only the front editing Studio fills the workspace. Its saved desktop
+    /// placement is untouched so Back restores the same Projects window.
+    private var presentsStudioEditor: Bool {
+        frontWindow == .studio && studioVM.isEditing
+    }
+
     var body: some View {
         ZStack {
-            SDIDesktopPalette.teal.ignoresSafeArea()
+            (presentsStudioEditor ? Color.sdBackground : SDIDesktopPalette.teal).ignoresSafeArea()
             VStack(spacing: 0) {
-                menuBar
+                if !presentsStudioEditor { menuBar }
                 GeometryReader { geometry in
                     desktop(in: geometry.size)
                 }
-                if !minimized.isEmpty { minimizedShelf }
-                if showsBottomNavigation && (frontWindow == nil || activeTab != .studio || !studioVM.isEditing) {
+                if !presentsStudioEditor && !minimized.isEmpty { minimizedShelf }
+                if !presentsStudioEditor && showsBottomNavigation && (frontWindow == nil || activeTab != .studio || !studioVM.isEditing) {
                     bottomNavBar
                 }
             }
@@ -164,6 +170,9 @@ struct MainTabView: View {
                         case .arrange: arrangeWindows()
                         }
                     })
+                    .opacity(presentsStudioEditor ? 0 : 1)
+                    .allowsHitTesting(!presentsStudioEditor)
+                    .accessibilityHidden(presentsStudioEditor)
             }
             // Keep identity and local navigation state when a window is hidden.
             // Only subjects actually opened in this launch mount their services.
@@ -171,6 +180,7 @@ struct MainTabView: View {
                 if mounted.contains(subject) {
                     SDISubjectWindow(subject: subject, bounds: size,
                         placement: placement(for: subject), focused: subject == frontWindow,
+                        presentsEditor: subject == .studio && presentsStudioEditor,
                         onFocus: { focus(subject) }, onClose: { close(subject) },
                         onMinimize: { minimize(subject) }, onMaximize: { toggleMaximized(subject) },
                         onMove: { value in placements[subject.rawValue] = value },
@@ -247,12 +257,15 @@ struct MainTabView: View {
 
     private func isVisible(_ subject: AppTab) -> Bool {
         opened.contains(subject) && !minimized.contains(subject)
+            && (!presentsStudioEditor || subject == .studio)
     }
     private func placement(for subject: AppTab) -> SDIWindowPlacement {
         placements[subject.rawValue] ?? .initial(index: AppTab.allCases.firstIndex(of: subject) ?? 0)
     }
     private func focus(_ subject: AppTab) {
-        guard isVisible(subject) else { return }
+        // Explicit navigation (including Rooms notifications) may leave the
+        // full-canvas editor. Covered retained windows cannot receive taps.
+        guard opened.contains(subject), !minimized.contains(subject) else { return }
         activeTab = subject
         stacking.removeAll { $0 == subject }; stacking.append(subject)
     }
@@ -411,6 +424,7 @@ private struct SDISubjectWindow<Content: View>: View {
     let bounds: CGSize
     let placement: SDIWindowPlacement
     let focused: Bool
+    let presentsEditor: Bool
     let onFocus: () -> Void
     let onClose: () -> Void
     let onMinimize: () -> Void
@@ -422,24 +436,30 @@ private struct SDISubjectWindow<Content: View>: View {
     @State private var resizeOrigin: CGRect?
 
     var body: some View {
-        let rect = placement.rect(in: bounds)
+        let rect = presentsEditor
+            ? CGRect(origin: .zero, size: CGSize(width: max(1, bounds.width), height: max(1, bounds.height)))
+            : placement.rect(in: bounds)
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                windowButton("xmark", title: "Close", action: onClose)
-                titleHandle
-                windowButton("minus", title: "Minimize", action: onMinimize)
-                windowButton(placement.maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                             title: placement.maximized ? "Restore size" : "Maximize", action: onMaximize)
-                if bounds.height < 420 { resizeHandle }
+            if !presentsEditor {
+                HStack(spacing: 0) {
+                    windowButton("xmark", title: "Close", action: onClose)
+                    titleHandle
+                    windowButton("minus", title: "Minimize", action: onMinimize)
+                    windowButton(placement.maximized ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                                 title: placement.maximized ? "Restore size" : "Maximize", action: onMaximize)
+                    if bounds.height < 420 { resizeHandle }
+                }
+                .foregroundStyle(SDIDesktopPalette.ink)
+                .background(focused ? subject.desktopAccent : SDIDesktopPalette.grey)
+                .overlay(alignment: .bottom) { SDIDesktopPalette.ink.frame(height: 2) }
             }
-            .foregroundStyle(SDIDesktopPalette.ink)
-            .background(focused ? subject.desktopAccent : SDIDesktopPalette.grey)
-            .overlay(alignment: .bottom) { SDIDesktopPalette.ink.frame(height: 2) }
+            // Keep this content at the same structural identity in both modes.
+            // Only the surrounding chrome and frame change; never reparent Studio.
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.sdBackground)
                 .clipped()
-            if bounds.height >= 420 {
+            if !presentsEditor && bounds.height >= 420 {
                 HStack(spacing: 8) {
                     Text(subject == .studio ? "PROJECTS ON THIS DEVICE" : "SD∞ / " + subject.label.uppercased())
                         .font(.system(size: 9, weight: .bold, design: .monospaced)).lineLimit(1)
@@ -455,11 +475,14 @@ private struct SDISubjectWindow<Content: View>: View {
         .frame(width: rect.width, height: rect.height)
         .background {
             // Shadow the backing rectangle, never the title, controls or artwork.
-            Rectangle().fill(SDIDesktopPalette.paper)
-                .shadow(color: .black.opacity(0.65), radius: 0, x: focused ? 5 : 3, y: focused ? 5 : 3)
+            Rectangle().fill(presentsEditor ? Color.sdBackground : SDIDesktopPalette.paper)
+                .shadow(color: .black.opacity(presentsEditor ? 0 : 0.65), radius: 0,
+                        x: focused ? 5 : 3, y: focused ? 5 : 3)
         }
-        .overlay(Rectangle().strokeBorder(SDIDesktopPalette.ink, lineWidth: 2))
-        .overlay(alignment: .top) { Color.white.opacity(0.7).frame(height: 1).padding(.horizontal, 2) }
+        .overlay(Rectangle().strokeBorder(SDIDesktopPalette.ink, lineWidth: presentsEditor ? 0 : 2))
+        .overlay(alignment: .top) {
+            Color.white.opacity(presentsEditor ? 0 : 0.7).frame(height: 1).padding(.horizontal, 2)
+        }
         .offset(x: rect.minX, y: rect.minY)
         // Focus observation is only needed behind the front window. Preserve
         // child gestures without another tap recognizer over active canvas input.
