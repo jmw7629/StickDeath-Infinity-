@@ -1,8 +1,8 @@
 import SwiftUI
 
 // ═══════════════════════════════════════════════════════════════════
-// Studio Header — "< Untitled Animation" | "12 FPS · 1 frames · 1 layers"
-//   HIDE | 💾 save indicator | ↑ export | ⋯ menu
+// Compact Studio Back control. Tap saves/returns; its native hold menu
+// preserves project commands and shared-room status without a navigation bar.
 // ═══════════════════════════════════════════════════════════════════
 
 struct StudioHeaderBar: View {
@@ -15,7 +15,7 @@ struct StudioHeaderBar: View {
         switch status.level {
         case .synced: dot = .green
         case .syncing: dot = .white.opacity(0.6)
-        case .waiting, .paused: dot = .orange
+        case .waiting, .paused, .diverged: dot = .orange
         case .conflict: dot = .red
         }
         return Menu {
@@ -27,19 +27,11 @@ struct StudioHeaderBar: View {
                     .accessibilityIdentifier("studio.room-sync.discard")
             }
         } label: {
-            HStack(spacing: 4) {
-                Circle().fill(dot).frame(width: 6, height: 6)
+            Label {
                 Text(status.label)
-                    .font(.specialElite(9))
-                    .lineLimit(1)
+            } icon: {
+                Image(systemName: "circle.fill").foregroundStyle(dot)
             }
-            .foregroundColor(.white.opacity(0.7))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(Color(hex: "1A1A24"))
-            .cornerRadius(6)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
         }
         .accessibilityLabel(status.label)
         .accessibilityHint(status.detail)
@@ -47,98 +39,62 @@ struct StudioHeaderBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
-            // Back
-            Button(action: onDismiss) {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .bold))
-                    Text(vm.projectName)
-                        .font(.specialElite(14))
-                        .lineLimit(1)
+        HStack(spacing: 0) {
+            // Tap is Back. Touch and hold exposes the same project commands,
+            // without a permanent project title, save/export row or app menu.
+            Menu {
+                Text(vm.projectName)
+                Text("\(vm.fps) FPS · \(vm.frames.count) frames · \(vm.studioLayers.count) layers")
+                if let status = room.status { roomStatus(status) }
+                Divider()
+
+                Button(action: { Task { await vm.save() } }) {
+                    Label("Save project — " + vm.saveTimeAgo, systemImage: "square.and.arrow.down")
                 }
-                .foregroundColor(.white.opacity(0.8))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
+                .disabled(vm.isSaving)
+                .accessibilityIdentifier("studio.save")
+                .accessibilityLabel(vm.saveTimeAgo)
+
+                Button(action: {
+                    vm.activePanel = vm.activePanel == .export ? .none : .export
+                }) {
+                    Label("Export", systemImage: "arrow.up")
+                }
+                .accessibilityIdentifier("studio.export.open")
+
+                Button(action: { vm.showToolbar.toggle() }) {
+                    Label(vm.showToolbar ? "Hide tools" : "Show tools",
+                          systemImage: vm.showToolbar ? "keyboard.chevron.compact.down" : "keyboard.chevron.compact.up")
+                }
+                .accessibilityLabel(vm.showToolbar ? "Hide toolbar" : "Show toolbar")
+                .accessibilityIdentifier("studio.toolbar.toggle")
+
+                Button(action: { vm.activePanel = .menu }) {
+                    Label("Studio menu", systemImage: "ellipsis")
+                }
+                .accessibilityIdentifier("studio.menu.open")
+            } label: {
+                Label {
+                    Text("Back").font(.specialElite(14))
+                } icon: {
+                    Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold))
+                }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            } primaryAction: {
+                onDismiss()
             }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to projects")
+            .accessibilityValue(vm.saveTimeAgo)
+            .accessibilityHint("Project: " + vm.projectName + ". Requests a save before returning. Touch and hold for Save, Export and Studio commands.")
             .accessibilityIdentifier("studio.back")
-            
-            // Info pill
-            Text("\(vm.fps) FPS · \(vm.frames.count) frames · \(vm.studioLayers.count) layers")
-                .font(.specialElite(9))
-                .foregroundColor(.white.opacity(0.35))
-
-            // Shared-room status (#232): shown only while a room's project is
-            // open. Tapping shows the counts and any held-conflict decision;
-            // it never blocks the canvas.
-            if let status = room.status {
-                roomStatus(status)
-            }
-
-            Spacer()
-            
-            // HIDE
-            Button(action: { vm.showToolbar.toggle() }) {
-                VStack(spacing: 1) {
-                    Image(systemName: vm.showToolbar ? "keyboard.chevron.compact.down" : "keyboard.chevron.compact.up")
-                        .font(.system(size: 12))
-                    Text(vm.showToolbar ? "HIDE" : "SHOW")
-                        .font(.specialElite(7))
-                }
-                .foregroundColor(.white.opacity(0.5))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel(vm.showToolbar ? "Hide toolbar" : "Show toolbar")
-            .accessibilityIdentifier("studio.toolbar.toggle")
-            
-            // Save indicator
-            Button(action: { Task { await vm.save() } }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "doc.on.doc.fill")
-                        .font(.system(size: 10))
-                    Text(vm.saveTimeAgo)
-                        .font(.specialElite(9))
-                }
-                .foregroundColor(.white.opacity(0.4))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Color(hex: "1A1A24"))
-                .cornerRadius(6)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .disabled(vm.isSaving)
-            .accessibilityIdentifier("studio.save")
-            .accessibilityLabel(vm.saveTimeAgo)
-            
-            // Export
-            Button(action: {
-                vm.activePanel = vm.activePanel == .export ? .none : .export
-            }) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.red)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Export")
-            .accessibilityIdentifier("studio.export.open")
-            
-            // Menu (⋯)
-            Button(action: {
-                vm.activePanel = .menu
-            }) {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 14))
-                    .foregroundColor(.white.opacity(0.6))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Studio menu")
-            .accessibilityIdentifier("studio.menu.open")
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 4)
+        .frame(height: 44)
     }
 }
